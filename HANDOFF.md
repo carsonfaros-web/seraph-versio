@@ -5,7 +5,7 @@ State as of 2026-12-05. Use this to continue in a new chat. The repo holds two f
 # Rings for Versio (current)
 
 ## What it is
-A port of Mutable Instruments Rings. Emilie Gillet's open-source Rings DSP (MIT) is copied **unchanged** into `RingsVersio/rings/` and `RingsVersio/stmlib/` (eurorack f4cfa76, stmlib d18def8; the host test checks byte-identity is kept by convention, `LICENSE-MUTABLE.txt` has the licence). New code: `panel.h` (all panel logic, no libDaisy, host-testable) and `main.cpp` (Versio I/O, LEDs). `wrap/*.cpp` include the `.cc` files because libDaisy's Makefile only compiles `.cpp`.
+A port of Mutable Instruments Rings. Emilie Gillet's open-source Rings DSP (MIT) is copied **unchanged** into `RingsVersio/rings/` and `RingsVersio/stmlib/` (eurorack f4cfa76, stmlib d18def8; checked byte-identical when copied; `LICENSE-MUTABLE.txt` has the licence). New code: `panel.h` (all panel logic, no libDaisy, host-testable) and `main.cpp` (Versio I/O, LEDs). `wrap/*.cpp` include the `.cc` files because libDaisy's Makefile only compiles `.cpp`.
 
 ## Where things are
 - Branch `rings` (not merged to `main` yet as of this note). CI builds both firmwares on every push; on `main` the release "latest" gets `Rings.bin` and `Seraph.bin`. On other branches the bins are an Actions artifact named `firmware`.
