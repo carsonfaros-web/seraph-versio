@@ -16,7 +16,9 @@ C_INCLUDES += -I.
 # Point this at your libDaisy checkout (already built with `make` inside it).
 LIBDAISY_DIR = ../libDaisy
 
-OPT = -O2
+# -Os: at -O2 the program is about 8.5 KB too big for the 128 KB internal flash. The Daisy has about three
+# times the speed Rings was written for, so the smaller code costs nothing audible.
+OPT = -Os
 
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
 include $(SYSTEM_FILES_DIR)/Makefile
