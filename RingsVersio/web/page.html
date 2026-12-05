@@ -35,7 +35,7 @@ h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:80
 <div id="start"><div><button id="go">Power on</button><p>Sound starts when you press it.</p><p id="err"></p></div></div>
 <header class="top">
 <h1>Rings for Versio</h1>
-<p class="sub">The firmware's real engine, Mutable Instruments' Rings code compiled to WebAssembly, running behind a Versio panel, plus Silk, a smooth Helical-style sine engine on switch 1. Turn knobs by dragging up and down, flip the switches, press Tap or Space, play notes on keys A to K.</p>
+<p class="sub">The firmware's real engine, Mutable Instruments' Rings code compiled to WebAssembly, running behind a Versio panel, plus Silk on switch 1: Helical-style sines with nine wave folders and shapers (Model picks the shape, Brightness the amount, Fine is Space). Turn knobs by dragging up and down, flip the switches, press Tap or Space, play notes on keys A to K.</p>
 </header>
 <style>
 .panel{background:linear-gradient(170deg,var(--plate),var(--plate2));border-radius:10px;padding:18px 22px 22px;box-shadow:0 1px 0 #fff4 inset,0 18px 40px #0003;border:1px solid var(--line);position:relative;user-select:none;touch-action:none}
@@ -114,6 +114,7 @@ kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:13px}
 {
 const MODELS=['Modal','Sympathetic strings','String','FM voice','Sympathetic (quantized)','String + reverb','Peace: formant','Peace: chorus','Peace: reverb','Peace: formant 2','Peace: ensemble','Peace: reverb 2'];
 const MCOL=[[0,.6,0],[.6,.45,0],[.6,0,0],[0,.6,0],[.6,.45,0],[.6,0,0],[.6,0,.3],[.45,0,.5],[.25,0,.6],[.6,0,.3],[.45,0,.5],[.25,0,.6]];
+const SHAPES=['round','sine fold','triangle fold','saturate','hard clip','rectify','harmonic sweep','phase distort','bit crush'];
 const SILKCH=['single note','octave','fifth','fifth + octave','major','minor','major + 10th','major 7th','sus4','open 9th','wide fifths'];
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const nn=m=>NOTES[((Math.round(m)%12)+12)%12]+(Math.floor(Math.round(m)/12)-1);
@@ -131,14 +132,16 @@ const kEls=[...kn.querySelectorAll('.k')];
 function midi(){const p=Math.min(1,st.k[0]+st.cv);let f=(st.k[6]-.5)*2;f=Math.abs(f)<.04?0:(f>0?f-.04:f+.04)/.96;return 24+p*60+f}
 function kText(i){const v=st.k[i];
  if(i==0)return nn(24+v*60)+' ('+(v*5).toFixed(2)+' V)';
+ if(i==6&&X&&X.silk())return 'Space '+Math.round(v*100)+'%';
  if(i==5&&!(X&&X.silk()))return MODELS[Math.min(11,Math.floor(v*12))];
- if(i==6){let f=(v-.5)*2;f=Math.abs(f)<.04?0:(f>0?f-.04:f+.04)/.96;return (f>=0?'+':'')+Math.round(f*100)+' cents'}
+ if(i==6&&!(X&&X.silk())){let f=(v-.5)*2;f=Math.abs(f)<.04?0:(f>0?f-.04:f+.04)/.96;return (f>=0?'+':'')+Math.round(f*100)+' cents'}
  if(X&&X.silk()){
   if(i==1)return SILKCH[X.chord()];
-  if(i==2)return v<.01?'pure sine':Math.round(v*100)+'% round';
+  if(i==2)return v<.01?'pure sine':'shape '+Math.round(v*100)+'%';
   if(i==3){const d=20*Math.pow(.0075,v);return 'rings '+(d<1?d.toFixed(2):d.toFixed(1))+' s'}
   if(i==4){const a=.002*Math.pow(1000,v*v);return 'attack '+(a<.1?Math.round(a*1000)+' ms':a.toFixed(2)+' s')}
-  if(i==5)return 'Space '+Math.round(v*100)+'%'}
+  if(i==5){const t=v*8,a=Math.min(7,Math.floor(t)),f=t-a;return f<.15?SHAPES[a]:f>.85?SHAPES[a+1]:SHAPES[a]+' → '+SHAPES[a+1]}
+  if(i==6)return 'Space '+Math.round(v*100)+'%'}
  if(i==1&&X&&(X.model()==1||X.model()==4||X.model()>=6))return Math.round(v*100)+'% · chord '+(X.chord()+1);
  return Math.round(v*100)+'%'}
 function drawK(i){const e=kEls[i],v=st.k[i];e.querySelector('.ptr').setAttribute('transform',`rotate(${-135+270*v} 40 40)`);
@@ -170,7 +173,7 @@ $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(!ctx)
 let walk=0;function seqStep(){const sc=$('scale').value.split(',').map(Number),rg=+$('range').value;const steps=[];for(let o=0;o<=rg;o+=12)sc.forEach(s=>{if(o+s<=rg)steps.push(o+s)});walk=Math.max(0,Math.min(steps.length-1,walk+[-2,-1,-1,1,1,2,0,3][Math.random()*8|0]));st.cv=steps[walk]/60;drawK(0)}
 
 // ---- presets ----
-const PRE=[['Helical (Silk)',[.4,0,0,.33,0,.15,.5],[2,2],'seq'],['Silk chimes',[.55,0,.45,.45,0,.55,.5],[2,1],'clk'],['Silk chord swells',[.3,.65,.2,.2,.75,.85,.5],[2,1]],['Glass bells',[.45,.78,.75,.7,.3,0,.5],[0,1]],['Wooden mallets',[.35,.15,.35,.5,.25,0,.5],[0,1]],['Sitar drone',[.3,.4,.6,.85,.5,1,.5],[2,1]],['Plucked string',[.4,.25,.55,.6,.2,2,.5],[1,2]],['FM bell keys',[.45,.55,.5,.55,.5,3,.5],[0,1]],['Quantized harp',[.35,.6,.6,.8,.5,4,.5],[2,1]],['Cathedral string',[.3,.3,.45,.85,.7,5,.5],[2,1]],['Peace ensemble pad',[.3,.4,.6,.6,.5,10,.5],[1,1]],['Drum resonator',[.25,.5,.75,.6,.5,1,.5],[2,0]]];
+const PRE=[['Helical (Silk)',[.4,0,0,.33,0,0,.15],[2,2],'seq'],['Silk chimes',[.55,0,.45,.45,0,0,.55],[2,1],'clk'],['Silk chord swells',[.3,.65,.2,.2,.75,0,.85],[2,1]],['West Coast folds',[.3,0,.85,.4,0,.125,.3],[2,2],'seq'],['Serge tri folds',[.25,.2,.8,.5,0,.25,.35],[2,1],'clk'],['CZ phase bells',[.45,.4,.75,.45,0,.875,.5],[2,1]],['Harmonic sweep',[.3,0,.9,.15,.1,.75,.45],[2,1],'clk'],['Crushed chimes',[.5,0,.6,.45,0,1,.4],[2,1],'clk'],['Glass bells',[.45,.78,.75,.7,.3,0,.5],[0,1]],['Wooden mallets',[.35,.15,.35,.5,.25,0,.5],[0,1]],['Sitar drone',[.3,.4,.6,.85,.5,1,.5],[2,1]],['Plucked string',[.4,.25,.55,.6,.2,2,.5],[1,2]],['FM bell keys',[.45,.55,.5,.55,.5,3,.5],[0,1]],['Quantized harp',[.35,.6,.6,.8,.5,4,.5],[2,1]],['Cathedral string',[.3,.3,.45,.85,.7,5,.5],[2,1]],['Peace ensemble pad',[.3,.4,.6,.6,.5,10,.5],[1,1]],['Drum resonator',[.25,.5,.75,.6,.5,1,.5],[2,0]]];
 $('presets').innerHTML=PRE.map((p,i)=>`<button class="btn" data-p="${i}">${p[0]}</button>`).join('');
 $('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.p];setSw(0,p[2][0]);p[1].forEach((v,i)=>setK(i,i==5&&p[2][0]!=2?(v+.5)/12:v));setSw(1,p[2][1]);
  if(p[3]=='seq'){$('scale').value='0,2,4,5,7,9,11';$('range').value='36';if(!st.seq)$('seq').click();if(!st.clk)$('clk').click();$('bpm').value=st.bpm=168;$('bpmv').textContent=168;$('div').value=st.div=1}
