@@ -13,7 +13,7 @@
 //                       string and reverb, then Disastrous Peace (string synth) with formant, chorus, reverb,
 //                       formant 2, ensemble and reverb 2
 //   Knob 7  Fine        +/- 1 semitone, centre is in tune
-//   Switch 1  Polyphony  left 1, centre 2, right 4
+//   Switch 1  Voices     left 1, centre 4, right Silk (a smooth, Helical-style sine engine: silk.h)
 //   Switch 2  Exciter    left Audio in, centre internal (strum with Tap), right internal + strum on new notes
 //   Tap button / Tap jack: strum
 //   Out L = Rings' ODD output, Out R = Rings' EVEN output
@@ -44,6 +44,8 @@ static bool           gGatePrev = false;
 static float          gFade     = 0.f;
 static volatile float gLedPeak = 0.f, gLedStrum = 0.f, gLedIn = 0.f;
 static volatile int   gLedModel = 0, gLedPoly = 1, gLedExc = 1;
+static volatile bool  gLedSilk = false;
+static volatile float gLedSpace = 0.f;
 
 // The one place that reads a three-way switch: 0 left/up, 1 centre, 2 right/down (same as Seraph, which works).
 static int SwPos(Switch3& s)
@@ -111,6 +113,8 @@ static void Audio(AudioHandle::InputBuffer in, AudioHandle::OutputBuffer out, si
         gLedStrum = 1.f;
     gLedModel = gPanel.model();
     gLedPoly  = gPanel.polyphony();
+    gLedSilk  = gPanel.silk();
+    gLedSpace = gPanel.space();
     gLedExc   = gPanel.exciter();
 #if RINGS_CPU_METER
     gMeter.OnBlockEnd();
@@ -147,13 +151,24 @@ int main(void)
         // LED 1: output level
         const float p = gLedPeak;
         hw.SetLed(DaisyVersio::LED_0, p * 0.5f, p * 0.7f, 0.08f + 0.9f * p);
-        // LED 2: polyphony (green 1, yellow 2, red 4), as on Rings
+        // LED 2: voices: green 1, red 4 (Rings' colours), soft white-blue for Silk
         const int poly = gLedPoly;
-        hw.SetLed(DaisyVersio::LED_1, poly >= 2 ? 0.6f : 0.f, poly <= 2 ? 0.5f : 0.f, 0.f);
-        // LED 3: model
-        const int m   = gLedModel < 0 ? 0 : (gLedModel > 11 ? 11 : gLedModel);
-        const float k = (m == 3 || m == 4 || m == 5 || m >= 9) ? pulse : 1.f;
-        hw.SetLed(DaisyVersio::LED_2, kModelCol[m][0] * k, kModelCol[m][1] * k, kModelCol[m][2] * k);
+        if(gLedSilk)
+            hw.SetLed(DaisyVersio::LED_1, 0.35f, 0.4f, 0.6f);
+        else
+            hw.SetLed(DaisyVersio::LED_1, poly >= 2 ? 0.6f : 0.f, poly <= 2 ? 0.5f : 0.f, 0.f);
+        // LED 3: model; in Silk, Space: dim lavender (dry) to bright (full reverb)
+        if(gLedSilk)
+        {
+            const float sp = gLedSpace;
+            hw.SetLed(DaisyVersio::LED_2, 0.08f + 0.4f * sp, 0.05f + 0.25f * sp, 0.12f + 0.55f * sp);
+        }
+        else
+        {
+            const int   m = gLedModel < 0 ? 0 : (gLedModel > 11 ? 11 : gLedModel);
+            const float k = (m == 3 || m == 4 || m == 5 || m >= 9) ? pulse : 1.f;
+            hw.SetLed(DaisyVersio::LED_2, kModelCol[m][0] * k, kModelCol[m][1] * k, kModelCol[m][2] * k);
+        }
         // LED 4: white flash on every strum; in Audio mode a blue glow shows the input level
         float s = gLedStrum, r = s, gg = s, b = s;
         if(gLedExc == rv::EXC_AUDIO)

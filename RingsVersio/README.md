@@ -1,6 +1,6 @@
 # Rings for Noise Engineering Versio
 
-An unofficial port of **Mutable Instruments Rings** to the Versio. The sound engine is Emilie Gillet's own open-source Rings code, copied unchanged: all six Rings models, plus the hidden *Disastrous Peace* string synth. Only the panel mapping is new (`panel.h`, `main.cpp`).
+An unofficial port of **Mutable Instruments Rings** to the Versio. The sound engine is Emilie Gillet's own open-source Rings code, copied unchanged: all six Rings models, plus the hidden *Disastrous Peace* string synth. The panel mapping is new (`panel.h`, `main.cpp`), and so is one extra engine, **Silk** (`silk.h`): smooth, pure sine tones in the style of the Sdkc Helical.
 
 The Versio has no attenuverters and cannot sense which jacks are patched. Rings uses both, so two things work differently here: the exciter is chosen with a switch (Rings picks it from what is plugged in), and Frequency doubles as the V/Oct input.
 
@@ -22,10 +22,26 @@ The Versio has no attenuverters and cannot sense which jacks are patched. Rings 
 
 | Switch | Left | Centre | Right |
 |---|---|---|---|
-| 1 Polyphony | 1 voice | 2 voices | 4 voices |
+| 1 Voices | Rings, 1 voice | Rings, 4 voices | **Silk** (see below) |
 | 2 Exciter | **Audio**: In L + In R excite the resonator. Loud hits in the input also strum (Rings' onset detector). | **Gate**: Rings' internal exciter. Strummed only by the Tap button or a gate on the Tap jack. | **Note**: internal exciter. It is strummed by Tap, and also by every new pitch on knob 1's CV, so a sequencer needs no gate. |
 
 **Tap button and Tap jack:** strum. Works in every mode.
+
+**Silk (switch 1 right).** A gentle engine modelled on the sound of the Sdkc Instruments Helical, measured from a recording of it for Seraph: almost pure sine tones that start instantly and fade smoothly all the way to silence, each note hard left or hard right, no chorus. Each note starts a little rounder and rings down to a pure sine as it fades, like a struck bar. A note is a sine plus at most three soft harmonics, so the wave stays round at every setting. It is played by the same strums as Rings (Tap, gates, hits in the input, or new pitches, by the Exciter switch), on 8 voices. The knobs change meaning:
+
+| Knob | In Silk |
+|---|---|
+| 1 Frequency | Pitch, 1 V/oct, as in Rings |
+| 2 Structure | What each strum plays: a single note (left, as on the Helical), octave, fifth, fifth and octave, major, minor, major with 10th, major 7th, sus4, open 9th, wide fifths (11 steps) |
+| 3 Brightness | How round each note starts before it rings down to a sine. Fully left is a pure sine throughout. |
+| 4 Damping | How long notes ring: about 20 s (left) to 0.15 s (right). The centre is about 1.7 s, near the Helical. |
+| 5 Position | Attack: an instant strike (left, as on the Helical) to a 2 s swell (right) |
+| 6 Model | Space: dry (left) to a long, wide reverb (right); the last quarter adds a light ensemble shimmer |
+| 7 Fine | Fine tune |
+
+For something close to the Helical recording: Structure, Brightness, Position and Model fully left, Damping at about one third, Exciter on Note with a sequencer in E major, or on Gate with a fast clock into Tap.
+
+Rings' 2-voice setting made room for Silk on the switch.
 
 **Outputs:** Out L is Rings' ODD output and Out R is its EVEN output. With 2 or 4 voices, Rings sends alternate notes to each side, so use both outputs. If you only patch Out L, set `kMonoSum = true` in `main.cpp`. On Rings, plugging in only one output does this for you; the Versio cannot detect it.
 
@@ -34,8 +50,8 @@ The Versio has no attenuverters and cannot sense which jacks are patched. Rings 
 | LED | Shows |
 |---|---|
 | 1 | Output level |
-| 2 | Polyphony: green 1, yellow 2, red 4 (Rings' colours) |
-| 3 | Model: green modal, yellow sympathetic, red string. The bonus models use the same colours but pulse. Disastrous Peace is pink to violet (solid for the first three effects, pulsing for the last three). |
+| 2 | Voices: green 1, red 4 (Rings' colours), soft white-blue in Silk |
+| 3 | In Silk: Space, dim to bright lavender. Otherwise the model: green modal, yellow sympathetic, red string. The bonus models use the same colours but pulse. Disastrous Peace is pink to violet (solid for the first three effects, pulsing for the last three). |
 | 4 | White flash on every strum. In Audio mode, a blue glow shows the input level. |
 
 ## Patch ideas
@@ -49,13 +65,14 @@ The Versio has no attenuverters and cannot sense which jacks are patched. Rings 
 
 Every push builds in GitHub Actions. On `main`, the build puts `Rings.bin` (and `Seraph.bin`) on the release "latest". To build it yourself, run `make` here with libDaisy next to this folder (see the Makefile). Flash with https://flash.daisy.audio/ (Chrome, File Upload tab). As with Seraph, power the case off and unplug the ribbon before you connect USB.
 
-## Verified on a computer (`test/run.sh`, 455 checks, also under address and undefined-behaviour sanitizers)
+## Verified on a computer (`test/run.sh`, 465 checks, also under address and undefined-behaviour sanitizers)
 
-- All 108 combinations of model × polyphony × exciter make sound, with no NaN and a peak below full scale (worst 0.95).
+- All 108 combinations of model × switch 1 (1 voice, 4 voices, Silk) × exciter make sound, with no NaN and a peak below full scale (worst 0.95).
 - Pitch: each 0.2 of knob 1 (1 V) is one octave, within 1 to 4 cents up to 370 Hz. Fine fully right gives +100 cents.
 - Gate mode with no strum is silent. Audio mode with only a noise floor stays silent (Rings' noise gate). Six drum-like hits give six strums.
 - Note mode strums on every pitch change and Gate mode does not. The Model knob does not flutter on a step edge.
 - Three minutes of random knobs (including values outside 0 to 1, and NaN), switches, strums and wild input (full-scale noise, DC, 1e30) give no NaN and stay under full scale.
+- Silk: with Brightness left it is a pure sine (other harmonics more than 120 dB down); the first note is entirely on one side and the next on the other; with Brightness right the 2nd harmonic starts at -8 dB and is at -22 dB 1.5 s later (rings down toward a sine); notes fade to true silence; 12 strums a second with voice reuse make no clicks; Space adds a reverb tail. Its limiter turns the level down rather than clipping, so the sines stay pure.
 - Every Rings file in `rings/` and `stmlib/` is byte-identical to Mutable's repository.
 
 ## Not verified yet (needs the module)

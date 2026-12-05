@@ -174,7 +174,7 @@ int main()
                 CHECK(gP.model() == m, "model knob gave %d want %d", gP.model(), m);
                 worst_peak = std::max(worst_peak, o.peak);
             }
-    printf("all 108 model/poly/exciter combos: worst peak %.3f\n", worst_peak);
+    printf("all 108 model/(1, 4, Silk)/exciter combos: worst peak %.3f\n", worst_peak);
 
     // 2. silence in Gate mode with no strum -> silence (no self-oscillation, no noise)
     {
@@ -274,10 +274,10 @@ int main()
         Fresh();
         rv::PanelIn in = Knobs(0.4f, 0.0f, 0.5f, 0.5f, 0.5f, 1, 0.5f, 2, 1);
         gP.Update(in);
-        CHECK(gP.polyphony() == 4, "poly %d", gP.polyphony());
+        CHECK(gP.silk(), "switch 1 right is Silk");
         in.sw[0] = 1;
         gP.Update(in);
-        CHECK(gP.polyphony() == 2, "poly %d", gP.polyphony());
+        CHECK(gP.polyphony() == 4 && !gP.silk(), "poly %d", gP.polyphony());
         in.sw[0] = 0;
         gP.Update(in);
         CHECK(gP.polyphony() == 1, "poly %d", gP.polyphony());
@@ -321,16 +321,90 @@ int main()
         CHECK(peak <= 1.0f + 1e-4f, "random run peak %.6f", peak);
         printf("3 minutes random input: peak %.6f, nan %d\n", peak, nan);
     }
+    // 12. Silk: the Helical-style engine
+    {
+        // amplitude of harmonic h of f in v[a, a+n)
+        auto harm = [](const std::vector<float>& v, size_t a, size_t n, float f) {
+            double re = 0, im = 0;
+            for(size_t i = 0; i < n; i++)
+            {
+                const double w = 0.5 - 0.5 * cos(2 * M_PI * i / n); // Hann
+                re += v[a + i] * w * cos(2 * M_PI * f * i / 48000.0);
+                im += v[a + i] * w * sin(2 * M_PI * f * i / 48000.0);
+            }
+            return (float)(2 * sqrt(re * re + im * im) / (n * 0.5));
+        };
+        // (a) single note, Brightness 0, Space 0: a pure sine, all of it on one side
+        Fresh();
+        rv::PanelIn in = Knobs(0.5f, 0.0f, 0.0f, 0.3f, 0.0f, 0, 0.5f, 2, rv::EXC_GATE);
+        in.knob[5]     = 0.f;
+        Out o          = Render(in, 1.0f, 2.f, Silence);
+        const float f0 = 440.f * powf(2.f, (rv::kLowestNote + 30.f - 69.f) / 12.f);
+        const float h1 = harm(o.l, 2400, 9600, f0), h2 = harm(o.l, 2400, 9600, 2 * f0), h3 = harm(o.l, 2400, 9600, 3 * f0);
+        const float rr = Rms(o.r, 0, o.r.size());
+        printf("Silk pure: fundamental %.3f, 2nd %.1f dB, 3rd %.1f dB, other side rms %.6f, peak %.3f\n", h1,
+               20 * log10f(h2 / h1 + 1e-9f), 20 * log10f(h3 / h1 + 1e-9f), rr, o.peak);
+        CHECK(h1 > 0.05f, "silk silent");
+        CHECK(h2 < h1 * 0.003f && h3 < h1 * 0.003f, "silk not pure");
+        CHECK(rr < 1e-5f, "first note not hard panned");
+        // (b) second strum goes to the other side
+        Fresh();
+        Out o2 = Render(in, 1.0f, 0.5f, Silence);
+        CHECK(Rms(o2.l, 0, 24000) > 0.01f && Rms(o2.r, 24000, 48000) > 0.01f, "voices do not alternate sides");
+        // (c) strike: with Brightness full, the note starts rounded and rings down toward a sine
+        Fresh();
+        in.knob[2] = 1.f;
+        in.knob[3] = 0.35f;
+        Out o3       = Render(in, 3.0f, 5.f, Silence);
+        const float early = harm(o3.l, 0, 4800, 2 * f0) / harm(o3.l, 0, 4800, f0);
+        const float late  = harm(o3.l, 72000, 4800, 2 * f0) / harm(o3.l, 72000, 4800, f0);
+        printf("Silk strike: 2nd harmonic %.1f dB at the start, %.1f dB 1.5 s later\n", 20 * log10f(early),
+               20 * log10f(late + 1e-9f));
+        CHECK(early > 0.1f && late < early * 0.3f, "no ring-down to sine");
+        // (d) fades all the way to silence (Damping 0.6 = about 1 s)
+        Fresh();
+        in.knob[3] = 0.6f;
+        Out o4 = Render(in, 3.0f, 5.f, Silence);
+        CHECK(Rms(o4.l, 96000, 144000) < 1e-5f, "does not reach silence");
+        // (e) no clicks: 12 strums a second on 8 voices, chords, Space 0. The second difference of a click is large;
+        //     that of a 92 Hz to 1 kHz tone of this level is tiny.
+        Fresh();
+        rv::PanelIn in5 = Knobs(0.25f, 0.6f, 0.4f, 0.0f, 0.0f, 0, 0.5f, 2, rv::EXC_GATE);
+        in5.knob[5]     = 0.f;
+        Out   o5        = Render(in5, 4.f, 1.f / 12.f, Silence);
+        float d2        = 0;
+        for(size_t i = 2; i < o5.l.size(); i++)
+        {
+            d2 = std::max(d2, std::fabs(o5.l[i] - 2 * o5.l[i - 1] + o5.l[i - 2]));
+            d2 = std::max(d2, std::fabs(o5.r[i] - 2 * o5.r[i - 1] + o5.r[i - 2]));
+        }
+        printf("Silk, 12 strums/s with voice stealing: peak %.3f, largest second difference %.4f\n", o5.peak, d2);
+        CHECK(d2 < 0.02f, "click on voice reuse (%.4f)", d2);
+        CHECK(!o5.nan && o5.peak <= 1.f, "silk peak %.3f", o5.peak);
+        // (f) Structure picks chords; Space adds reverb (longer tail)
+        Fresh();
+        rv::PanelIn in6 = Knobs(0.4f, 0.0f, 0.2f, 0.8f, 0.0f, 0, 0.5f, 2, rv::EXC_GATE);
+        in6.knob[5]     = 0.f;
+        Out dry         = Render(in6, 2.f, 3.f, Silence);
+        Fresh();
+        in6.knob[5] = 1.f;
+        Out wet     = Render(in6, 2.f, 3.f, Silence);
+        const float tail_dry = Rms(dry.l, 48000, 96000) + Rms(dry.r, 48000, 96000);
+        const float tail_wet = Rms(wet.l, 48000, 96000) + Rms(wet.r, 48000, 96000);
+        printf("Silk Space: tail 1 to 2 s after a short note, dry %.6f, full Space %.6f\n", tail_dry, tail_wet);
+        CHECK(tail_wet > 10 * tail_dry + 1e-5f, "space adds no tail");
+    }
     // 11. speed: worst case (4 voices, sympathetic, DP ensemble) on this computer
     {
-        for(int m : {0, 1, 2, 5, 10})
+        for(int m : {0, 1, 2, 5, 10, -1})
         {
             Fresh();
-            rv::PanelIn in = Knobs(0.5f, 0.7f, 0.8f, 0.9f, 0.5f, m, 0.5f, 2, 1);
+            rv::PanelIn in = m < 0 ? Knobs(0.5f, 0.9f, 0.8f, 0.0f, 0.5f, 11, 0.5f, 2, 1)
+                                   : Knobs(0.5f, 0.7f, 0.8f, 0.9f, 0.5f, m, 0.5f, 1, 1);
             auto        t0 = std::chrono::steady_clock::now();
             Render(in, 10.f, 0.1f, Silence);
             auto t1 = std::chrono::steady_clock::now();
-            printf("%-14s 4 voices: %.1f%% of real time on this computer\n", names[m],
+            printf("%-14s 4 voices: %.1f%% of real time on this computer\n", m < 0 ? "Silk (8x4)" : names[m],
                    100.0 * std::chrono::duration<double>(t1 - t0).count() / 10.0);
         }
     }

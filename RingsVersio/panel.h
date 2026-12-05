@@ -17,6 +17,7 @@
 #include "rings/dsp/part.h"
 #include "rings/dsp/string_synth_part.h"
 #include "rings/dsp/strummer.h"
+#include "silk.h"
 
 namespace rings
 {
@@ -80,10 +81,14 @@ class Panel
         std::memset(reverb_buffer_, 0, 32768 * sizeof(uint16_t));
         part_.Init(reverb_buffer_);
         string_synth_.Init(reverb_buffer_);
+        silk_.Init(reverb_buffer_);
         strummer_.Init(0.01f, rings::kSampleRate / rings::kMaxBlockSize);
         first_     = true;
         model_     = 0;
         polyphony_ = 1;
+        silk_on_   = false;
+        engine_    = -1;
+        space_     = 0.f;
         exciter_   = EXC_GATE;
         chord_     = 0;
         in_level_  = 0.f;
@@ -91,7 +96,7 @@ class Panel
             lp_[i] = 0.f;
         strummed_ = false;
         pending_strum_ = false;
-        ApplyModel(true);
+        ApplyModel(false);
     }
 
     // Reads the panel. Call once per block of at most rings::kMaxBlockSize samples, before Process().
@@ -101,10 +106,11 @@ class Panel
         for(int i = 0; i < 7; i++)
             k[i] = Clamp(in.knob[i], 0.f, 1.f);
 
-        // ---- switches ----
-        static const int kPoly[3] = {1, 2, 4};
+        // ---- switches. Switch 1: 1 voice, 4 voices, or Silk (the Helical-style engine in silk.h) ----
+        static const int kPoly[3] = {1, 4, 4};
         const int        s0       = in.sw[0] < 0 ? 0 : (in.sw[0] > 2 ? 2 : in.sw[0]);
         const int        s1       = in.sw[1] < 0 ? 0 : (in.sw[1] > 2 ? 2 : in.sw[1]);
+        silk_on_                  = s0 == 2;
         if(kPoly[s0] != polyphony_ || first_)
         {
             polyphony_ = kPoly[s0];
@@ -113,14 +119,12 @@ class Panel
         }
         exciter_ = s1;
 
-        // ---- knob 6: model ----
+        // ---- knob 6: model (Rings), or Space (Silk) ----
         const int m = Step(k[5], kNumModels, first_ ? -1 : model_);
         if(m != model_ || first_)
-        {
-            const bool was_egg = model_ >= 6;
-            model_             = m;
-            ApplyModel(was_egg != (model_ >= 6));
-        }
+            model_ = m;
+        space_ = first_ ? k[5] : space_ + 0.02f * (k[5] - space_);
+        ApplyModel(true);
 
         // ---- knobs 2 to 5: Structure, Brightness, Damping, Position. Smoothed like Rings' CV inputs. ----
         static const float kLp[4] = {0.1f, 0.1f, 0.05f, 0.01f};
@@ -196,7 +200,13 @@ class Panel
         pending_strum_             = false;
         rings::PerformanceState ps = ps_;
         ps.strum                   = tap;
-        if(model_ >= 6)
+        if(silk_on_)
+        {
+            strummer_.Process(exciter_ == EXC_AUDIO ? x : NULL, size, &ps);
+            ps.strum = ps.strum || tap;
+            silk_.Process(ps, patch_, space_, out, aux, size);
+        }
+        else if(model_ >= 6)
         {
             strummer_.Process(NULL, size, &ps);
             ps.strum = ps.strum || tap;
@@ -223,6 +233,8 @@ class Panel
     }
 
     int  model() const { return model_; }
+    bool silk() const { return silk_on_; }
+    float space() const { return space_; }
     int  polyphony() const { return polyphony_; }
     int  exciter() const { return exciter_; }
     int  chord() const { return chord_; }
@@ -238,12 +250,16 @@ class Panel
     const rings::PerformanceState& state() const { return ps_; }
 
   private:
-    void ApplyModel(bool engine_changed)
+    // engine 0: Rings' Part, 1: Disastrous Peace, 2: Silk. They share the reverb memory: when the engine changes it is
+    // cleared, so the other engine's leftovers do not burst out.
+    void ApplyModel(bool clear_on_change)
     {
-        if(engine_changed)
+        const int e = silk_on_ ? 2 : (model_ >= 6 ? 1 : 0);
+        if(e != engine_)
         {
-            // Both engines share the reverb memory: clear it so the other engine's leftovers do not burst out.
-            std::memset(reverb_buffer_, 0, 32768 * sizeof(uint16_t));
+            if(clear_on_change || engine_ < 0)
+                std::memset(reverb_buffer_, 0, 32768 * sizeof(uint16_t));
+            engine_ = e;
         }
         if(model_ < 6)
             part_.set_model(static_cast<rings::ResonatorModel>(model_));
@@ -254,12 +270,15 @@ class Panel
     rings::Part             part_;
     rings::StringSynthPart  string_synth_;
     rings::Strummer         strummer_;
+    Silk                    silk_;
     rings::Patch            patch_;
     rings::PerformanceState ps_;
     uint16_t*               reverb_buffer_;
     float                   lp_[4];
     float                   in_level_;
-    int                     model_, polyphony_, exciter_, chord_;
+    int                     model_, polyphony_, exciter_, chord_, engine_;
+    bool                    silk_on_;
+    float                   space_;
     bool                    first_, pending_strum_, strummed_;
 };
 

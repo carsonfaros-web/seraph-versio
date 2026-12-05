@@ -33,6 +33,8 @@ __attribute__((export_name("r_ptr"))) float* r_ptr() { return gR; }
 __attribute__((export_name("model"))) int model() { return gP.model(); }
 __attribute__((export_name("polyphony"))) int polyphony() { return gP.polyphony(); }
 __attribute__((export_name("chord"))) int chord() { return gP.chord(); }
+__attribute__((export_name("silk"))) int silk() { return gP.silk() ? 1 : 0; }
+__attribute__((export_name("space"))) float space() { return gP.space(); }
 __attribute__((export_name("take_strums"))) int take_strums() { int s = gStrums; gStrums = 0; return s; }
 // renders n samples (n <= 4096) from in_ptr() into l_ptr()/r_ptr(), in Rings' 24-sample blocks
 __attribute__((export_name("render"))) void render(int n)
