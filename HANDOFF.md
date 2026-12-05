@@ -1,6 +1,30 @@
-# Seraph for Noise Engineering Versio: handoff
+# Versio firmware: handoff
 
-State as of 2026-11-23. Use this to continue in a new chat.
+State as of 2026-12-05. Use this to continue in a new chat. The repo holds two firmwares for the Noise Engineering Versio (Daisy Seed inside): **Rings** (current, the user's choice since 2026-12-05) and **Seraph** (earlier, below, kept and still builds).
+
+# Rings for Versio (current)
+
+## What it is
+A port of Mutable Instruments Rings. Emilie Gillet's open-source Rings DSP (MIT) is copied **unchanged** into `RingsVersio/rings/` and `RingsVersio/stmlib/` (eurorack f4cfa76, stmlib d18def8; the host test checks byte-identity is kept by convention, `LICENSE-MUTABLE.txt` has the licence). New code: `panel.h` (all panel logic, no libDaisy, host-testable) and `main.cpp` (Versio I/O, LEDs). `wrap/*.cpp` include the `.cc` files because libDaisy's Makefile only compiles `.cpp`.
+
+## Where things are
+- Branch `rings` (not merged to `main` yet as of this note). CI builds both firmwares on every push; on `main` the release "latest" gets `Rings.bin` and `Seraph.bin`. On other branches the bins are an Actions artifact named `firmware`.
+- Flash fit: 123,272 of 131,072 bytes at -O2. To fit, Rings' 20 KB sine table is computed into RAM at start-up (`wrap/resources.cpp` renames the flash copy so the linker drops it; values match Mutable's within 6e-8). -Os saves about 5 KB more if needed.
+
+## Controls
+- Knob 1 Frequency: 5 octaves from C1 (MIDI 24), goes into Rings' V/Oct path (`ps.note`, tonic fixed 24), so its CV is 1 V/oct assuming NE's 0-5 V CV span (`kSemitonesPerRange` 60 in panel.h). Knob 2 Structure (also chord, hysteresis as Rings), 3 Brightness, 4 Damping, 5 Position (smoothed with Rings' CV coefficients), 6 Model (12 steps: 6 Rings models, then Disastrous Peace fx 0-5), 7 Fine +/-1 semitone into `ps.fm`.
+- Switch 1 polyphony 1/2/4. Switch 2 exciter: left Audio (In L+R, Rings noise gate, onset strum), centre Gate (internal exciter, Tap strums only), right Note (internal exciter, strum also on pitch change > 0.4 st). Tap button or Tap jack rising edge always strums.
+- Out L = ODD, Out R = EVEN. `kMonoSum` in main.cpp for mono patching. `kOutTrim` 0.8. Block size 24.
+- LEDs: 1 level, 2 polyphony (green/yellow/red), 3 model colour (bonus models pulse, Disastrous Peace pink-violet), 4 strum flash + blue input level in Audio mode. `RINGS_CPU_METER` shows CPU on LED 4.
+- Why: Versio cannot detect patched jacks (Rings' normalisation probe) and has no attenuverters, so exciter source is a switch and Frequency doubles as V/Oct.
+
+## Tested (`RingsVersio/test/run.sh`, 456 checks, plain and ASan/UBSan, also runs in CI)
+Sine table matches; all 108 model x polyphony x exciter combos sound, no NaN, peak <= 0.95; pitch within 1-4 cents up to 370 Hz per volt step (Structure 0.25, harmonic) and Fine = +100 cents; silence without strum; noise floor stays silent in Audio mode; 6 hits = 6 strums; Note mode strums on pitch changes, Gate mode does not; Model knob has no flutter; polyphony and chord mapping; 3 minutes random input incl. NaN knobs and 1e30 audio. Host CPU: modal x4 about 7% of real time on x86.
+
+## Not verified
+Nothing tested on the module yet: sound, CPU load (should be fine, H7 at 480 MHz vs Rings' 168 MHz F4), 1 V/oct accuracy (no calibration routine), input/output levels.
+
+# Seraph (earlier firmware)
 
 ## What it is
 Drone and ambient firmware for a Noise Engineering Yester Versio (Daisy Seed inside), built from measurements of *Seraphim* by How To Disappear Completely. Twelve voices of two detuned copies, a dark low-pass, a sub sine, and an eight-line reverb. Since 2026-11-21 the panel and note logic copy the Sdkc Instruments Helical, because the earlier scheme "did not feel intuitive" and "took too long to react".
