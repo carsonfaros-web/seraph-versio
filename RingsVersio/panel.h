@@ -18,6 +18,11 @@
 #include "rings/dsp/string_synth_part.h"
 #include "rings/dsp/strummer.h"
 
+namespace rings
+{
+void InitSineTable(); // wrap/resources.cpp: Rings' sine table, computed into RAM to save flash
+}
+
 namespace rv
 {
 
@@ -70,6 +75,7 @@ class Panel
     // reverb_buffer: 32768 uint16_t, shared by both engines (only one runs at a time).
     void Init(uint16_t* reverb_buffer)
     {
+        rings::InitSineTable();
         reverb_buffer_ = reverb_buffer;
         std::memset(reverb_buffer_, 0, 32768 * sizeof(uint16_t));
         part_.Init(reverb_buffer_);

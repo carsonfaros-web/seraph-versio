@@ -132,8 +132,23 @@ static float Pitch(const std::vector<float>& v, size_t a, size_t n)
 
 static void Fresh() { gP.Init(gRev); }
 
+namespace rings
+{
+extern const float lut_sine_flash_unused[]; // Mutable's original table, still compiled on the host
+}
+
 int main()
 {
+    // 0. the sine table computed at start-up matches Mutable's original
+    {
+        gP.Init(gRev);
+        float worst = 0;
+        for(int i = 0; i < LUT_SINE_SIZE; i++)
+            worst = std::max(worst, std::fabs(rings::lut_sine[i] - rings::lut_sine_flash_unused[i]));
+        printf("sine table: largest difference from Mutable's %.2e\n", worst);
+        CHECK(worst < 1e-6f, "sine table differs by %g", worst);
+    }
+
     const char* names[12] = {"modal", "sympathetic", "string", "fm", "symp-quant", "string+reverb",
                              "DP formant", "DP chorus", "DP reverb", "DP formant2", "DP ensemble", "DP reverb2"};
 

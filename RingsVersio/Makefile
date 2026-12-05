@@ -16,9 +16,9 @@ C_INCLUDES += -I.
 # Point this at your libDaisy checkout (already built with `make` inside it).
 LIBDAISY_DIR = ../libDaisy
 
-# -Os: at -O2 the program is about 8.5 KB too big for the 128 KB internal flash. The Daisy has about three
-# times the speed Rings was written for, so the smaller code costs nothing audible.
-OPT = -Os
+# Fits the 128 KB internal flash because Rings' sine table is computed at start-up (see wrap/resources.cpp).
+# If a change makes it too big, -Os saves about 5 KB more.
+OPT = -O2
 
 SYSTEM_FILES_DIR = $(LIBDAISY_DIR)/core
 include $(SYSTEM_FILES_DIR)/Makefile
