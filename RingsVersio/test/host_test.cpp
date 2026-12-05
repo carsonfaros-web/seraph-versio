@@ -337,7 +337,8 @@ int main()
         // (a) single note, Brightness 0, Space 0: a pure sine, all of it on one side
         Fresh();
         rv::PanelIn in = Knobs(0.5f, 0.0f, 0.0f, 0.3f, 0.0f, 0, 0.5f, 2, rv::EXC_GATE);
-        in.knob[5]     = 0.f;
+        in.knob[5]     = 0.f; // shape: Round
+        in.knob[6]     = 0.f; // Space: dry
         Out o          = Render(in, 1.0f, 2.f, Silence);
         const float f0 = 440.f * powf(2.f, (rv::kLowestNote + 30.f - 69.f) / 12.f);
         const float h1 = harm(o.l, 2400, 9600, f0), h2 = harm(o.l, 2400, 9600, 2 * f0), h3 = harm(o.l, 2400, 9600, 3 * f0);
@@ -371,6 +372,7 @@ int main()
         Fresh();
         rv::PanelIn in5 = Knobs(0.25f, 0.6f, 0.4f, 0.0f, 0.0f, 0, 0.5f, 2, rv::EXC_GATE);
         in5.knob[5]     = 0.f;
+        in5.knob[6]     = 0.f;
         Out   o5        = Render(in5, 4.f, 1.f / 12.f, Silence);
         float d2        = 0;
         for(size_t i = 2; i < o5.l.size(); i++)
@@ -381,18 +383,48 @@ int main()
         printf("Silk, 12 strums/s with voice stealing: peak %.3f, largest second difference %.4f\n", o5.peak, d2);
         CHECK(d2 < 0.02f, "click on voice reuse (%.4f)", d2);
         CHECK(!o5.nan && o5.peak <= 1.f, "silk peak %.3f", o5.peak);
-        // (f) Structure picks chords; Space adds reverb (longer tail)
+        // (f) Space (knob 7 in Silk) adds reverb (longer tail)
         Fresh();
         rv::PanelIn in6 = Knobs(0.4f, 0.0f, 0.2f, 0.8f, 0.0f, 0, 0.5f, 2, rv::EXC_GATE);
         in6.knob[5]     = 0.f;
+        in6.knob[6]     = 0.f;
         Out dry         = Render(in6, 2.f, 3.f, Silence);
         Fresh();
-        in6.knob[5] = 1.f;
+        in6.knob[6] = 1.f;
         Out wet     = Render(in6, 2.f, 3.f, Silence);
         const float tail_dry = Rms(dry.l, 48000, 96000) + Rms(dry.r, 48000, 96000);
         const float tail_wet = Rms(wet.l, 48000, 96000) + Rms(wet.r, 48000, 96000);
         printf("Silk Space: tail 1 to 2 s after a short note, dry %.6f, full Space %.6f\n", tail_dry, tail_wet);
         CHECK(tail_wet > 10 * tail_dry + 1e-5f, "space adds no tail");
+        // (g) every shape type: amount 0 is a pure sine; full amount adds harmonics; loudness levelled; no NaN
+        const char* sn[9] = {"round", "sine fold", "tri fold", "saturate", "hard clip", "rectify", "harm sweep", "phase dist", "crush"};
+        for(int t = 0; t < 9; t++)
+        {
+            float lv[2], th[2];
+            for(int a = 0; a < 2; a++)
+            {
+                Fresh();
+                rv::PanelIn in7 = Knobs(0.4f, 0.f, a ? 1.f : 0.f, 0.0f, 0.f, 0, 0.f, 2, rv::EXC_GATE);
+                in7.knob[5]     = t / 8.f;
+                Out o7          = Render(in7, 0.6f, 2.f, Silence);
+                const float f7  = 440.f * powf(2.f, (rv::kLowestNote + 24.f - 69.f) / 12.f);
+                const float fu  = harm(o7.l, 1200, 9600, f7);
+                double      tot = 0;
+                for(int h = 2; h <= 16; h++)
+                {
+                    const float hh = harm(o7.l, 1200, 9600, h * f7);
+                    tot += hh * hh;
+                }
+                lv[a] = Rms(o7.l, 1200, 10800);
+                th[a] = (float)sqrt(tot) / (fu + 1e-9f);
+                CHECK(!o7.nan && o7.peak <= 1.f, "%s peak %.3f", sn[t], o7.peak);
+            }
+            printf("Silk shape %-10s amount 0: harmonics %.1f dB | amount 1: harmonics %+.1f dB, level %+.1f dB vs amount 0\n", sn[t],
+                   20 * log10f(th[0] + 1e-9f), 20 * log10f(th[1] + 1e-9f), 20 * log10f(lv[1] / lv[0]));
+            CHECK(th[0] < 0.003f, "%s not pure at amount 0", sn[t]);
+            CHECK(th[1] > 0.05f || t == 5, "%s adds nothing", sn[t]);
+            CHECK(fabsf(20 * log10f(lv[1] / lv[0])) < 3.5f, "%s level jumps", sn[t]);
+        }
     }
     // 11. speed: worst case (4 voices, sympathetic, DP ensemble) on this computer
     {

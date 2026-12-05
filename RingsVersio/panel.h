@@ -89,6 +89,7 @@ class Panel
         silk_on_   = false;
         engine_    = -1;
         space_     = 0.f;
+        shape_     = 0.f;
         exciter_   = EXC_GATE;
         chord_     = 0;
         in_level_  = 0.f;
@@ -123,7 +124,9 @@ class Panel
         const int m = Step(k[5], kNumModels, first_ ? -1 : model_);
         if(m != model_ || first_)
             model_ = m;
-        space_ = first_ ? k[5] : space_ + 0.02f * (k[5] - space_);
+        // in Silk: knob 6 is the shape type, knob 7 is Space (smoothed so a sweep has no steps)
+        shape_ = first_ ? k[5] : shape_ + 0.05f * (k[5] - shape_);
+        space_ = first_ ? k[6] : space_ + 0.02f * (k[6] - space_);
         ApplyModel(true);
 
         // ---- knobs 2 to 5: Structure, Brightness, Damping, Position. Smoothed like Rings' CV inputs. ----
@@ -204,7 +207,8 @@ class Panel
         {
             strummer_.Process(exciter_ == EXC_AUDIO ? x : NULL, size, &ps);
             ps.strum = ps.strum || tap;
-            silk_.Process(ps, patch_, space_, out, aux, size);
+            ps.fm = 0.f; // knob 7 is Space in Silk
+            silk_.Process(ps, patch_, space_, shape_, out, aux, size);
         }
         else if(model_ >= 6)
         {
@@ -235,6 +239,7 @@ class Panel
     int  model() const { return model_; }
     bool silk() const { return silk_on_; }
     float space() const { return space_; }
+    float shape() const { return shape_; }
     int  polyphony() const { return polyphony_; }
     int  exciter() const { return exciter_; }
     int  chord() const { return chord_; }
@@ -278,7 +283,7 @@ class Panel
     float                   in_level_;
     int                     model_, polyphony_, exciter_, chord_, engine_;
     bool                    silk_on_;
-    float                   space_;
+    float                   space_, shape_;
     bool                    first_, pending_strum_, strummed_;
 };
 
