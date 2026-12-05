@@ -1,0 +1,44 @@
+// Minimal freestanding <cmath> for building Rings to WebAssembly. Transcendentals are imported from JavaScript.
+#pragma once
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+extern "C" {
+double js_sin(double); double js_cos(double); double js_tan(double); double js_exp(double);
+double js_log(double); double js_pow(double, double); double js_fmod(double, double);
+}
+inline double sin(double x) { return js_sin(x); }
+inline double cos(double x) { return js_cos(x); }
+inline double tan(double x) { return js_tan(x); }
+inline double exp(double x) { return js_exp(x); }
+inline double log(double x) { return js_log(x); }
+inline double pow(double x, double y) { return js_pow(x, y); }
+inline double fmod(double x, double y) { return js_fmod(x, y); }
+inline float sinf(float x) { return (float)js_sin(x); }
+inline float cosf(float x) { return (float)js_cos(x); }
+inline float tanf(float x) { return (float)js_tan(x); }
+inline float expf(float x) { return (float)js_exp(x); }
+inline float logf(float x) { return (float)js_log(x); }
+inline float powf(float x, float y) { return (float)js_pow(x, y); }
+inline float fmodf(float x, float y) { return (float)js_fmod(x, y); }
+inline float log2f(float x) { return (float)(js_log(x) / 0.69314718055994530942); }
+inline float sqrtf(float x) { return __builtin_sqrtf(x); }
+inline double sqrt(double x) { return __builtin_sqrt(x); }
+inline float fabsf(float x) { return __builtin_fabsf(x); }
+inline double fabs(double x) { return __builtin_fabs(x); }
+inline float fabs(float x) { return __builtin_fabsf(x); }
+inline float floorf(float x) { return __builtin_floorf(x); }
+inline double floor(double x) { return __builtin_floor(x); }
+inline float sin(float x) { return sinf(x); }
+inline float cos(float x) { return cosf(x); }
+inline float tan(float x) { return tanf(x); }
+inline float exp(float x) { return expf(x); }
+inline float log(float x) { return logf(x); }
+inline float pow(float x, float y) { return powf(x, y); }
+inline int abs(int x) { return x < 0 ? -x : x; }
+inline float abs(float x) { return __builtin_fabsf(x); }
+namespace std {
+using ::sin; using ::cos; using ::tan; using ::exp; using ::log; using ::pow; using ::fabs; using ::sqrt;
+using ::abs; using ::floor; using ::fmod;
+inline bool isfinite(float x) { return __builtin_isfinite(x); }
+}

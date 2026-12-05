@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rings for Versio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a hands-on instrument, quiet and precise, like a well-made module on a bench.
+   IDEA: a Eurorack faceplate, brushed aluminium with black knobs, patched to a small bench of sources.
+   PICTURE: the faceplate itself, large: 7 knobs, 2 three-way switches, Tap, 4 RGB LEDs, the jacks it would have.
+   COLOUR and TYPE: aluminium and black ink, one accent: Rings' resonant teal. Archivo, the engraved-label sans.
+   LAYOUT: panel left, patch bench right; stacks under 860px as title, panel, bench. */
+:root{color-scheme:light dark;--bg:light-dark(#e9ebee,#141618);--ink:light-dark(#141618,#e9ebee);--mute:light-dark(#5b6168,#9aa1a8);--plate:light-dark(#d6d9dd,#2a2e33);--plate2:light-dark(#c3c7cc,#22262a);--line:light-dark(#aeb3b9,#3b4047);--acc:#0fa3a3;--card:light-dark(#f6f7f8,#1c1f22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{padding:24px max(4vw,16px) 4px;max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800;text-wrap:balance}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.wrap{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:28px;padding:18px max(4vw,16px) 40px;max-width:1240px;margin:0 auto;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(3px);z-index:5}
+#start button{font-size:20px;font-weight:800;padding:18px 34px;border-radius:999px;border:0;background:var(--acc);color:#fff;cursor:pointer;box-shadow:0 10px 30px #0fa3a355}
+#start p{margin:10px 0 0;text-align:center;color:var(--mute)}
+#err{color:#c0392b;font-weight:600}
+</style>
+<div id="start"><div><button id="go">Power on</button><p>Sound starts when you press it.</p><p id="err"></p></div></div>
+<header class="top">
+<h1>Rings for Versio</h1>
+<p class="sub">The firmware's real engine, Mutable Instruments' Rings code compiled to WebAssembly, running behind a Versio panel. Turn knobs by dragging up and down, flip the switches, press Tap or Space, play notes on keys A to K.</p>
+</header>
+<style>
+.panel{background:linear-gradient(170deg,var(--plate),var(--plate2));border-radius:10px;padding:18px 22px 22px;box-shadow:0 1px 0 #fff4 inset,0 18px 40px #0003;border:1px solid var(--line);position:relative;user-select:none;touch-action:none}
+.screw{position:absolute;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#eee,#888);box-shadow:0 1px 1px #0006}
+.brand{display:flex;justify-content:space-between;align-items:baseline;margin:6px 6px 14px;font-weight:800;letter-spacing:.02em}
+.brand small{font-weight:400;color:var(--mute);font-size:13px}
+.leds{display:flex;gap:16px;justify-content:center;margin:0 0 14px}
+.led{width:16px;height:16px;border-radius:50%;background:#111;box-shadow:0 0 0 2px #0004 inset}
+.knobs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 6px}
+.k{display:flex;flex-direction:column;align-items:center;gap:4px;cursor:ns-resize;outline:none;border-radius:10px;padding:4px 0}
+.k:focus-visible{box-shadow:0 0 0 2px var(--acc)}
+.k svg{width:74px;height:74px;display:block}
+.k .lab{font-weight:600;font-size:14px}
+.k .val{font-size:13px;color:var(--mute);height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.cv{font-size:11px;color:var(--acc);height:14px}
+.row2{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;margin-top:16px;align-items:end}
+.sw{display:flex;flex-direction:column;gap:6px}
+.sw .lab{font-weight:600;font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:#0002;border-radius:8px;padding:3px}
+.seg button{border:0;background:none;padding:9px 2px;border-radius:6px;cursor:pointer;font-size:13px;min-height:40px}
+.seg button[aria-pressed=true]{background:#111;color:#fff}
+.tap{width:64px;height:64px;border-radius:50%;border:0;background:radial-gradient(circle at 40% 35%,#555,#111);color:#fff;font-weight:800;cursor:pointer;box-shadow:0 4px 0 #000,0 6px 12px #0005}
+.tap:active,.tap.on{transform:translateY(3px);box-shadow:0 1px 0 #000}
+.jacks{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:18px;text-align:center;font-size:11px;color:var(--mute)}
+.jack{width:22px;height:22px;margin:0 auto 3px;border-radius:50%;background:radial-gradient(circle,#000 38%,#999 40%,#666 70%)}
+.jack.live{background:radial-gradient(circle,var(--acc) 30%,#000 34%,#000 38%,#999 40%,#666 70%)}
+@media(max-width:420px){.k .lab{font-size:12.5px;text-align:center;line-height:1.2}.k .val{font-size:12px}.k svg{width:60px;height:60px}.panel{padding:14px 12px 18px}.row2{grid-template-columns:1fr 1fr}.row2 .tapw{grid-column:1/-1;justify-self:center}}
+</style>
+<main class="wrap">
+<section class="panel" aria-label="Versio panel">
+ <span class="screw" style="left:8px;top:8px"></span><span class="screw" style="right:8px;top:8px"></span>
+ <span class="screw" style="left:8px;bottom:8px"></span><span class="screw" style="right:8px;bottom:8px"></span>
+ <div class="brand"><span>RINGS / VERSIO</span><small id="cpu">engine off</small></div>
+ <div class="leds"><span class="led" id="l0" title="LED 1: output level"></span><span class="led" id="l1" title="LED 2: polyphony"></span><span class="led" id="l2" title="LED 3: model"></span><span class="led" id="l3" title="LED 4: strum, input"></span></div>
+ <div class="knobs" id="knobs"></div>
+ <div class="row2">
+  <div class="sw"><span class="lab">1 Polyphony</span><div class="seg" id="sw0"><button>1</button><button>2</button><button>4</button></div></div>
+  <div class="sw"><span class="lab">2 Exciter</span><div class="seg" id="sw1"><button>Audio</button><button>Gate</button><button>Note</button></div></div>
+  <div class="tapw" style="text-align:center"><button class="tap" id="tap" aria-label="Tap: strum">TAP</button></div>
+ </div>
+ <div class="jacks"><div><div class="jack" id="jIn"></div>In L/R</div><div><div class="jack" id="jGate"></div>Tap</div><div><div class="jack" id="jPitch"></div>CV 1</div><div><div class="jack"></div>CV 2–7</div><div><div class="jack live"></div>Out L</div><div><div class="jack live"></div>Out R</div></div>
+</section>
+<style>
+.bench{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h2{font-size:17px;margin:0 0 8px;font-weight:800}
+.card p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:15px}
+.btn{border:1px solid var(--line);background:none;border-radius:8px;padding:9px 13px;cursor:pointer;min-height:42px;font-size:15px}
+.btn[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+input[type=range]{accent-color:var(--acc);width:140px}
+select{padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--card);min-height:42px;font-size:16px}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.presets .btn{text-align:left}
+canvas#scope{width:100%;height:90px;display:block;border-radius:8px;background:#0c0e10}
+kbd{border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:13px}
+.note{font-size:13px;color:var(--mute)}
+</style>
+<section class="bench">
+ <div class="card"><h2>Output</h2><canvas id="scope" aria-label="Output waveform"></canvas>
+  <div class="ctl" style="margin-top:10px"><label>Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label><span class="note" id="readout"></span></div></div>
+ <div class="card"><h2>Presets</h2><div class="presets" id="presets"></div></div>
+ <div class="card"><h2>Clock into the Tap jack</h2><p>Gates at a tempo. Each one strums, like patching a clock into Tap.</p>
+  <div class="ctl"><button class="btn" id="clk" aria-pressed="false">Clock off</button><label>BPM <input type="range" id="bpm" min="40" max="220" value="110"><span id="bpmv">110</span></label><label>Division <select id="div"><option value="1">quarter</option><option value="2" selected>eighth</option><option value="4">sixteenth</option></select></label></div></div>
+ <div class="card"><h2>Sequencer into CV 1 (pitch)</h2><p>A random walk in a scale, stepping on every clock tick. It adds to the Frequency knob at 1 V/oct, so turn Frequency down to play it low. On Note exciter mode it plucks with no clock.</p>
+  <div class="ctl"><button class="btn" id="seq" aria-pressed="false">Sequencer off</button><label>Scale <select id="scale"><option value="0,2,4,7,9">major pentatonic</option><option value="0,3,5,7,10" selected>minor pentatonic</option><option value="0,2,3,5,7,8,10">minor</option><option value="0,2,4,6,7,9,11">lydian</option><option value="0,1,5,7,8">hirajoshi-ish</option></select></label><label>Range <select id="range"><option value="12">1 oct</option><option value="24" selected>2 oct</option><option value="36">3 oct</option></select></label></div>
+  <p class="note" style="margin-top:8px">Keys <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> <kbd>E</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>T</kbd> <kbd>G</kbd> <kbd>Y</kbd> <kbd>H</kbd> <kbd>U</kbd> <kbd>J</kbd> <kbd>K</kbd> play a chromatic octave the same way (pitch CV plus a strum); <kbd>Z</kbd>/<kbd>X</kbd> shift the octave; <kbd>Space</kbd> is Tap.</p></div>
+ <div class="card"><h2>Into the audio inputs</h2><p>Heard only with the Exciter switch on Audio. Loud hits in the input strum, as on Rings.</p>
+  <div class="ctl"><label>Source <select id="src"><option value="drums">drum loop (clock tempo)</option><option value="hits">random noise hits</option><option value="pad">bowed noise (sustained)</option><option value="file">your audio file</option><option value="none">nothing patched</option></select></label><label>Level <input type="range" id="inlvl" min="0" max="1.5" step="0.01" value="0.8"></label><input type="file" id="file" accept="audio/*" hidden></div>
+  <p class="note" id="filenote" style="margin-top:8px"></p></div>
+</section>
+</main>
+<script id="wasm" type="application/octet-stream">__WASM_BASE64__</script>
+<script>
+{
+const MODELS=['Modal','Sympathetic strings','String','FM voice','Sympathetic (quantized)','String + reverb','Peace: formant','Peace: chorus','Peace: reverb','Peace: formant 2','Peace: ensemble','Peace: reverb 2'];
+const MCOL=[[0,.6,0],[.6,.45,0],[.6,0,0],[0,.6,0],[.6,.45,0],[.6,0,0],[.6,0,.3],[.45,0,.5],[.25,0,.6],[.6,0,.3],[.45,0,.5],[.25,0,.6]];
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const nn=m=>NOTES[((Math.round(m)%12)+12)%12]+(Math.floor(Math.round(m)/12)-1);
+const K=[ // name, default
+ ['1 Frequency',.4],['2 Structure',.3],['3 Brightness',.55],['4 Damping',.6],['5 Position',.35],['6 Model',.5/12],['7 Fine',.5]];
+const st={k:K.map(x=>x[1]),sw:[0,1],cv:0,vol:.7,clk:false,seq:false,bpm:110,div:2,src:'drums',inlvl:.8,oct:0};
+const $=id=>document.getElementById(id);
+let X=null,ctx=null,node=null,mem=null,fileBuf=null,filePos=0;
+
+// ---- knobs ----
+const kn=$('knobs');
+kn.innerHTML=K.map((x,i)=>`<div class="k" tabindex="0" data-i="${i}" role="slider" aria-label="${x[0]}" aria-valuemin="0" aria-valuemax="100"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="33" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="3" stroke-dasharray="155 300" transform="rotate(135 40 40)"/><circle class="arc" cx="40" cy="40" r="33" fill="none" stroke="#0fa3a3" stroke-width="3" stroke-dasharray="0 300" transform="rotate(135 40 40)"/><circle cx="40" cy="42" r="25" fill="#000" opacity=".25"/><circle cx="40" cy="40" r="25" fill="url(#kg)"/><line class="ptr" x1="40" y1="40" x2="40" y2="19" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg><span class="lab">${x[0]}</span><span class="val"></span><span class="cv"></span></div>`).join('');
+kn.insertAdjacentHTML('afterbegin','<svg width="0" height="0" style="position:absolute"><defs><radialGradient id="kg" cx=".4" cy=".35"><stop offset="0" stop-color="#4a4f55"/><stop offset="1" stop-color="#0d0f11"/></radialGradient></defs></svg>');
+const kEls=[...kn.querySelectorAll('.k')];
+function midi(){const p=Math.min(1,st.k[0]+st.cv);let f=(st.k[6]-.5)*2;f=Math.abs(f)<.04?0:(f>0?f-.04:f+.04)/.96;return 24+p*60+f}
+function kText(i){const v=st.k[i];
+ if(i==0)return nn(24+v*60)+' ('+(v*5).toFixed(2)+' V)';
+ if(i==5)return MODELS[Math.min(11,Math.floor(v*12))];
+ if(i==6){let f=(v-.5)*2;f=Math.abs(f)<.04?0:(f>0?f-.04:f+.04)/.96;return (f>=0?'+':'')+Math.round(f*100)+' cents'}
+ if(i==1&&X&&(X.model()==1||X.model()==4||X.model()>=6))return Math.round(v*100)+'% · chord '+(X.chord()+1);
+ return Math.round(v*100)+'%'}
+function drawK(i){const e=kEls[i],v=st.k[i];e.querySelector('.ptr').setAttribute('transform',`rotate(${-135+270*v} 40 40)`);
+ e.querySelector('.arc').setAttribute('stroke-dasharray',`${155*v} 300`);e.querySelector('.val').textContent=kText(i);e.setAttribute('aria-valuenow',Math.round(v*100));
+ e.querySelector('.cv').textContent=i==0&&st.cv>0?'+ CV '+(st.cv*5).toFixed(2)+' V → '+nn(midi()):'';
+ if(X)X.set_knob(i,i==0?Math.min(1,v+st.cv):v)}
+function setK(i,v){st.k[i]=Math.max(0,Math.min(1,v));drawK(i);if(i==5||i==1)drawK(1)}
+kEls.forEach((e,i)=>{let y0=0,v0=0,id=null;
+ e.addEventListener('pointerdown',ev=>{id=ev.pointerId;e.setPointerCapture(id);y0=ev.clientY;v0=st.k[i];ev.preventDefault()});
+ e.addEventListener('pointermove',ev=>{if(ev.pointerId!==id)return;const sc=ev.shiftKey?1200:240;setK(i,v0+(y0-ev.clientY)/sc)});
+ e.addEventListener('pointerup',()=>id=null);e.addEventListener('pointercancel',()=>id=null);
+ e.addEventListener('wheel',ev=>{ev.preventDefault();setK(i,st.k[i]-ev.deltaY*(ev.shiftKey?.0002:.001))},{passive:false});
+ e.addEventListener('dblclick',()=>setK(i,K[i][1]));
+ e.addEventListener('keydown',ev=>{const d={ArrowUp:.01,ArrowRight:.01,ArrowDown:-.01,ArrowLeft:-.01,PageUp:.1,PageDown:-.1}[ev.key];if(d){ev.preventDefault();ev.stopPropagation();setK(i,st.k[i]+d)}})});
+
+// ---- switches, tap ----
+function setSw(s,p){st.sw[s]=p;[...$('sw'+s).children].forEach((b,j)=>b.setAttribute('aria-pressed',j==p));if(X)X.set_switch(s,p);$('jIn').classList.toggle('live',st.sw[1]==0&&st.src!='none')}
+[0,1].forEach(s=>[...$('sw'+s).children].forEach((b,j)=>b.onclick=()=>setSw(s,j)));
+function strum(){if(X)X.strum();const t=$('tap');t.classList.add('on');setTimeout(()=>t.classList.remove('on'),90)}
+$('tap').addEventListener('pointerdown',ev=>{ev.preventDefault();strum()});
+
+// ---- bench ----
+function tog(id,key,on,off){const b=$(id);b.onclick=()=>{st[key]=!st[key];b.setAttribute('aria-pressed',st[key]);b.textContent=st[key]?on:off;$(key=='clk'?'jGate':'jPitch').classList.toggle('live',st[key]);if(key=='seq'&&!st.seq){st.cv=0;drawK(0)}}}
+tog('clk','clk','Clock on','Clock off');tog('seq','seq','Sequencer on','Sequencer off');
+$('bpm').oninput=e=>{st.bpm=+e.target.value;$('bpmv').textContent=st.bpm};$('div').onchange=e=>st.div=+e.target.value;
+$('vol').oninput=e=>st.vol=+e.target.value;$('inlvl').oninput=e=>st.inlvl=+e.target.value;
+$('src').onchange=e=>{st.src=e.target.value;if(st.src=='file'&&!fileBuf)$('file').click();setSw(1,st.sw[1])};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{if(!ctx)await power();const b=await ctx.decodeAudioData(await f.arrayBuffer());const d=new Float32Array(b.length);for(let c=0;c<b.numberOfChannels;c++){const x=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]+=x[i]/b.numberOfChannels}fileBuf=d;filePos=0;$('filenote').textContent='Looping '+f.name+' ('+(b.duration).toFixed(1)+' s).'}catch(err){$('filenote').textContent='Could not read that file: '+err.message}};
+let walk=0;function seqStep(){const sc=$('scale').value.split(',').map(Number),rg=+$('range').value;const steps=[];for(let o=0;o<=rg;o+=12)sc.forEach(s=>{if(o+s<=rg)steps.push(o+s)});walk=Math.max(0,Math.min(steps.length-1,walk+[-2,-1,-1,1,1,2,0,3][Math.random()*8|0]));st.cv=steps[walk]/60;drawK(0)}
+
+// ---- presets ----
+const PRE=[['Glass bells',[.45,.78,.75,.7,.3,0,.5],[0,1]],['Wooden mallets',[.35,.15,.35,.5,.25,0,.5],[0,1]],['Sitar drone',[.3,.4,.6,.85,.5,1,.5],[2,1]],['Plucked string',[.4,.25,.55,.6,.2,2,.5],[1,2]],['FM bell keys',[.45,.55,.5,.55,.5,3,.5],[0,1]],['Quantized harp',[.35,.6,.6,.8,.5,4,.5],[2,1]],['Cathedral string',[.3,.3,.45,.85,.7,5,.5],[2,1]],['Peace ensemble pad',[.3,.4,.6,.6,.5,10,.5],[1,1]],['Drum resonator',[.25,.5,.75,.6,.5,1,.5],[2,0]]];
+$('presets').innerHTML=PRE.map((p,i)=>`<button class="btn" data-p="${i}">${p[0]}</button>`).join('');
+$('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[b.dataset.p];p[1].forEach((v,i)=>setK(i,i==5?(v+.5)/12:v));setSw(0,p[2][0]);setSw(1,p[2][1]);if(p[2][1]!=0)strum()};
+
+// ---- keyboard ----
+const KEYS='awsedftgyhujk';
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,select'))return;if(e.repeat)return;const k=e.key.toLowerCase();
+ if(k==' '){e.preventDefault();strum();return}
+ if(k=='z'){st.oct=Math.max(0,st.oct-12);return}if(k=='x'){st.oct=Math.min(48,st.oct+12);return}
+ const n=KEYS.indexOf(k);if(n>=0){st.cv=(st.oct+n)/60;drawK(0);setTimeout(strum,4)}});
+
+// ---- audio sources ----
+let rng=1;const noise=()=>(rng=(rng*1664525+1013904223)>>>0)/2147483648-1;
+let tSmp=0,hitT=0,hitAge=1e9,padEnv=0,clkPh=0;
+function source(n,buf){const sr=48000,beat=60/st.bpm*sr;
+ for(let i=0;i<n;i++,tSmp++){let s=0;
+  if(st.src=='drums'){const ph=tSmp%(beat*4),b=ph/beat|0,tb=(ph%beat)/sr,te=(ph%(beat/2))/sr;
+   if(b==0||b==2)s+=.9*Math.sin(2*Math.PI*(50*tb+2*(1-Math.exp(-tb*30))))*Math.exp(-tb*9);
+   if(b==1||b==3)s+=.5*noise()*Math.exp(-tb*22);s+=.15*noise()*Math.exp(-te*80)}
+  else if(st.src=='hits'){if(--hitT<=0){hitT=sr*(.15+Math.random()*.9)|0;hitAge=0}s=hitAge<1500?.7*noise()*(1-hitAge/1500):0;hitAge++}
+  else if(st.src=='pad'){padEnv+=((Math.sin(tSmp/sr*.7)*.5+.5)-padEnv)*.0005;s=.35*noise()*padEnv}
+  else if(st.src=='file'&&fileBuf){s=fileBuf[filePos++];if(filePos>=fileBuf.length)filePos=0}
+  buf[i]=s*st.inlvl}}
+
+// ---- engine ----
+async function power(){
+ ctx=new (window.AudioContext||window.webkitAudioContext)({sampleRate:48000});
+ const b64=$('wasm').textContent.trim(),bin=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));
+ const env={js_sin:Math.sin,js_cos:Math.cos,js_tan:Math.tan,js_exp:Math.exp,js_log:Math.log,js_pow:Math.pow,js_fmod:(a,b)=>a%b,__cxa_atexit:()=>0};
+ const {instance}=await WebAssembly.instantiate(bin,{env});X=instance.exports;X.__wasm_call_ctors();X.init();mem=X.memory;
+ st.k.forEach((_,i)=>drawK(i));setSw(0,st.sw[0]);setSw(1,st.sw[1]);
+ const N=1024;node=ctx.createScriptProcessor(N,0,2);
+ const sr=ctx.sampleRate;let load=0;
+ node.onaudioprocess=e=>{const t0=performance.now();const L=e.outputBuffer.getChannelData(0),R=e.outputBuffer.getChannelData(1);
+  const tick=60/st.bpm/st.div*sr;let done=0;
+  while(done<N){let n=Math.min(N-done,96);
+   if(st.clk||st.seq){clkPh+=n;if(clkPh>=tick){clkPh-=tick;if(st.seq)seqStep();if(st.clk)X.strum()}}
+   const inb=new Float32Array(mem.buffer,X.in_ptr(),n);if(st.sw[1]==0)source(n,inb);else{inb.fill(0);tSmp+=n}
+   X.render(n);const l=new Float32Array(mem.buffer,X.l_ptr(),n),r=new Float32Array(mem.buffer,X.r_ptr(),n);
+   for(let i=0;i<n;i++){L[done+i]=l[i]*.8*st.vol;R[done+i]=r[i]*.8*st.vol}done+=n}
+  scopeBuf.set(L.subarray(0,Math.min(N,scopeBuf.length)));
+  let pk=0;for(let i=0;i<N;i++)pk=Math.max(pk,Math.abs(L[i]),Math.abs(R[i]));peak=Math.max(peak*.9,pk/Math.max(.05,st.vol));
+  load+=(((performance.now()-t0)/(N/sr*1000))-load)*.1;cpuTxt=Math.round(load*100)+'% CPU';
+  strums+=X.take_strums()};
+ node.connect(ctx.destination);
+ if(ctx.state!='running')await ctx.resume();
+ $('start').remove();
+}
+$('go').onclick=()=>power().catch(e=>{$('err').textContent='Could not start: '+e.message});
+st.k.forEach((_,i)=>drawK(i));setSw(0,0);setSw(1,1);
+
+// ---- LEDs, scope, readout ----
+const scopeBuf=new Float32Array(1024);let peak=0,strums=0,strumLed=0,cpuTxt='';
+const cv=$('scope'),g=cv.getContext('2d');
+function rgb(e,r,gg,b){r=Math.min(1,r);gg=Math.min(1,gg);b=Math.min(1,b);e.style.background=`rgb(${r*255|0},${gg*255|0},${b*255|0})`;e.style.boxShadow=`0 0 ${4+14*Math.max(r,gg,b)}px rgb(${r*255|0},${gg*255|0},${b*255|0}),0 0 0 2px #0004 inset`}
+let t=0;(function frame(){t+=16;if(X){
+ if(strums){strumLed=1;strums=0}strumLed*=.86;
+ const pulse=.55+.45*Math.sin(t*.008),m=X.model(),poly=X.polyphony(),k=(m>=3&&m<=5)||m>=9?pulse:1;
+ rgb($('l0'),peak*.5,peak*.7,.08+.9*peak);rgb($('l1'),poly>=2?.6:0,poly<=2?.5:0,0);rgb($('l2'),MCOL[m][0]*k,MCOL[m][1]*k,MCOL[m][2]*k);
+ rgb($('l3'),strumLed,strumLed,strumLed+(st.sw[1]==0?.05+.6*Math.min(1,st.inlvl*.6):0));
+ $('cpu').textContent=cpuTxt;$('readout').textContent=MODELS[m]+' · '+poly+(poly>1?' voices':' voice')+' · '+nn(midi())}
+ const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;g.clearRect(0,0,W,H);
+ g.strokeStyle='#0fa3a3';g.lineWidth=2*devicePixelRatio;g.beginPath();
+ for(let i=0;i<512;i++){const x=i/511*W,y=H/2-scopeBuf[i]/Math.max(.05,st.vol)*H*.45;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+ requestAnimationFrame(frame)})();
+}
+</script>
+</body>
+</html>
