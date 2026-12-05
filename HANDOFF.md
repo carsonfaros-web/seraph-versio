@@ -9,6 +9,7 @@ A port of Mutable Instruments Rings. Emilie Gillet's open-source Rings DSP (MIT)
 
 ## Where things are
 - Branch `rings` (not merged to `main` yet as of this note). CI builds both firmwares on every push; on `main` the release "latest" gets `Rings.bin` and `Seraph.bin`. On other branches the bins are an Actions artifact named `firmware`.
+- Browser demo (playable panel, the firmware's own panel.h + Rings DSP compiled to WebAssembly with clang, no Emscripten; output matches the native build exactly): https://claude.ai/artifact/Gp675T5se9HzZDGn894oQU . Source in `RingsVersio/web/` (`build.sh` makes `index.html`). Extras on the page: clock into Tap, random-walk sequencer into CV 1, computer keyboard, presets, audio-in sources (drum loop, noise hits, bowed noise, user file). `test/demo.cpp` renders a scripted audio demo.
 - Flash fit: 123,272 of 131,072 bytes at -O2. To fit, Rings' 20 KB sine table is computed into RAM at start-up (`wrap/resources.cpp` renames the flash copy so the linker drops it; values match Mutable's within 6e-8). -Os saves about 5 KB more if needed.
 
 ## Controls
