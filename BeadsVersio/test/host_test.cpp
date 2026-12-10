@@ -202,6 +202,18 @@ int main()
                [](double t) { return t > 1.5 && t < 2.8; }, Never);
         CHECK(gP.frozen() && !gP.synth_mode(), "frozen buffer replaced by synth");
     }
+    // 4c. Tap makes grains: Density at the centre makes none; each press of Tap plays some
+    {
+        Fresh();
+        bv::PanelIn in = Panel(0.3f, 0.3f, 0.3f, 0.5f, 0.5f, 0.f, 1.f, 0, 0);
+        Out quiet = Render(in, 3.f, Phrase, Never, Never);
+        const float q = Rms(quiet.l, 96000, 144000);
+        Out tapped = Render(in, 3.f, Phrase, [](double t) { return fmod(t, 0.5) < 0.05; }, Never);
+        const float g = Rms(tapped.l, 48000, 144000);
+        printf("Density centre: wet output %.4f without Tap, %.4f with a tap every 0.5 s\n", q, g);
+        CHECK(q < 0.003f, "grains without Tap at centre density (%.4f)", q);
+        CHECK(g > 0.02f, "Tap makes no grains (%.4f)", g);
+    }
     // 5. only In L patched: the input reaches both sides of the output
     {
         Fresh();

@@ -1,6 +1,6 @@
 # Versio firmware: handoff
 
-State as of 2026-12-05. Use this to continue in a new chat. The repo holds two firmwares for the Noise Engineering Versio (Daisy Seed inside): **Rings** (current, the user's choice since 2026-12-05) and **Seraph** (earlier, below, kept and still builds).
+State as of 2026-12-10. Use this to continue in a new chat. The repo holds three firmwares for the Noise Engineering Versio (Daisy Seed inside): **Rings + Silk** (current main firmware since 2026-12-05), **Beads** (a separate firmware, added 2026-12-10, needs the Daisy bootloader) and **Seraph** (earlier, below, kept and still builds). All are on branch `rings` (not merged to `main` yet; the user has not answered whether to merge).
 
 # Rings for Versio (current)
 
@@ -24,6 +24,21 @@ Silk (10 checks): pure sine <-120 dB harmonics, hard pan alternating, ring-down 
 
 ## Not verified
 Nothing tested on the module yet: sound, CPU load (should be fine, H7 at 480 MHz vs Rings' 168 MHz F4), 1 V/oct accuracy (no calibration routine), input/output levels.
+
+# Beads for Versio (separate firmware, `BeadsVersio/`)
+
+## Why separate, why bootloader
+User wanted Beads "on another switch position". Rings+Silk uses 127.7 of 128 KB internal flash and Beads+libDaisy is about 265 KB, so Beads needs the Daisy bootloader in any form. User chose a separate Beads firmware (2026-12-05), keeping Rings+Silk flashable as before. Makefile `APP_TYPE = BOOT_SRAM`: 265 KB of the 480 KB SRAM region, DTCM 111/128 KB, recording 768 KB in SDRAM (`DSY_SDRAM_BSS`, cleared at start-up). CI checks reset vector 0x24xxxxxx.
+
+## Panel (user picked "randomness on switch 1")
+Knobs: 1 Time, 2 Size, 3 Shape, 4 Pitch (60 semitones across, 1 V/oct, centre 0, snaps within 0.15 st), 5 Density (Beads law), 6 Feedback, 7 Mix (dry_wet = knob, reverb = (knob-0.5)*2*0.8 over the right half). SW1 randomness off/some/lots = attenuverter -0.3/-0.7 on Time/Size/Shape, -0.03/-0.15 on Pitch (pitch uses Beads' random walk). SW2 quality Hi-fi (MEDIA_DIGITAL 48k) / Vintage digital (32k) / Dirty tape; Clean tape left out. Tap: each press = one block of SEED_BUTTON_STATE_OFF then ON (rising edge = grain), otherwise LOCKED; hold 1 s toggles Freeze. Tap jack: GateFlags to Beads' seed input while a gate was seen in the last 5 s (divider/probability mode). 10 s of input silence (and Beads output quiet, as Beads does) starts Beads' wavetable synth (48 kHz); input returns to the processor. Only one input patched: copied to both sides. Codec rate changes (32k <-> 48k) happen in the main loop: StopAudio, SetAudioSampleRate, block = sr/4000, panel.Reconfigure, StartAudio; 0.25 s mute.
+Beads files unchanged (checked byte-identical) except new `beads/drivers/codec.h` stand-in (frame type for gain_control). Beads declares `Synth::Reset()` but never defines it: the port calls `Synth::Init` instead. Host tests need `-include cstdio` (Beads prints under TEST).
+
+## Tested (`BeadsVersio/test/run.sh`, 77 checks, plain and ASan/UBSan, also in CI)
+All quality x randomness, dry/wet, freeze hold, synth after 10 s, frozen buffer blocks synth, Tap at centre density, mono input, pitch mapping, gate memory, reconfiguration count, 3 min random abuse. Output clamped at full scale like Beads (Beads' own peaks up to ~1.14).
+
+## Not verified
+Never run on hardware: the bootloader flashing steps on a Versio (README has them: flash.daisy.audio Advanced > Flash Bootloader Image, then flash Beads.bin in the 2.5 s grace period or hold the Daisy BOOT button), CPU (recording in SDRAM, Beads had it in internal RAM; `BEADS_CPU_METER`), silence threshold `kSilence` 0.003, levels. Flashing Rings.bin the normal way overwrites the bootloader.
 
 # Seraph (earlier firmware)
 

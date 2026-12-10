@@ -11,7 +11,7 @@
 //   7 Mix (dry to wet across the knob; reverb comes in over the right half)
 //   Switch 1: Randomness off / some / lots (Beads' per-grain random on Time, Size, Shape and a little on Pitch)
 //   Switch 2: Quality: Hi-fi (48 kHz) / Vintage digital (32 kHz, Clouds-like) / Dirty tape
-//   Tap button: seed (grains while held). Hold 1 s: Freeze on/off. Tap jack: gates seed grains.
+//   Tap button: every press plays a grain (more while held). Hold 1 s: Freeze on/off. Tap jack: gates seed grains.
 #pragma once
 
 #include <cmath>
@@ -130,8 +130,12 @@ class Panel
             tap_time_  = 0.f;
             hold_done_ = false;
         }
+        // Beads makes grains on a rising seed. Its seed is held high ("locked") so Density runs freely; a Tap press
+        // drops it for one block and raises it again, so every press makes a grain at once (and, with Density at the
+        // centre, Tap alone plays grains, like Beads' SEED button).
+        tap_edge_    = in.tap && !tap_was_;
         seed_button_ = in.tap && !hold_done_;
-        if(in.tap && !tap_was_)
+        if(tap_edge_)
             seed_flash_ = 1.f;
         tap_was_ = in.tap;
 
@@ -218,8 +222,10 @@ class Panel
             prev_seed_ = seed[i] = stmlib::ExtractGateFlags(prev_seed_, gate_);
         }
         const stmlib::GateFlags* seed_in = gate_age_ < kGateMemory ? seed : NULL;
-        const beads::SeedButtonState sb
-            = seed_button_ ? beads::SEED_BUTTON_STATE_ON : beads::SEED_BUTTON_STATE_LOCKED;
+        const beads::SeedButtonState sb = tap_edge_     ? beads::SEED_BUTTON_STATE_OFF // one block low: the edge
+                                          : seed_button_ ? beads::SEED_BUTTON_STATE_ON
+                                                         : beads::SEED_BUTTON_STATE_LOCKED;
+        tap_edge_ = false;
 
         if(synth_mode_)
             synth_.Render(sb, seed_in, fr, beads::Synth::Resolution(media_), d, p, m, fout, n);
@@ -307,7 +313,7 @@ class Panel
     bool                          synth_mode_ = false, want_synth_ = false;
     int                           sample_rate_ = 48000, random_ = 0, mute_ = 0, nan_count_ = 0;
     bool                          pending_ = true, tap_was_ = false, hold_done_ = false, freeze_ = false;
-    bool                          seed_button_ = false, gate_ = false, first_ = true, out_active_ = false;
+    bool                          tap_edge_ = false, seed_button_ = false, gate_ = false, first_ = true, out_active_ = false;
     float                         silent_time_ = 0.f, gate_age_ = 1e9f, tap_time_ = 0.f, fade_ = 0.f;
     float                         l_env_ = 0.f, r_env_ = 0.f, seed_flash_ = 0.f, raw_peak_ = 0.f;
     float                         k_[7];

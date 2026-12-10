@@ -9,7 +9,7 @@
 //   7 Mix (dry to wet; reverb comes in over the right half). Every knob takes CV.
 //   Switch 1  Randomness: off / some / lots
 //   Switch 2  Quality: Hi-fi (48 kHz) / Vintage digital (32 kHz) / Dirty tape
-//   Tap button: seed (grains while held); hold 1 s: Freeze on/off. Tap jack: gates seed grains.
+//   Tap button: every press plays a grain (more while held); hold 1 s: Freeze on/off. Tap jack: gates seed grains.
 //   With nothing coming into In L/R for 10 s, Beads' own wavetable synth plays, as on Beads.
 #include "daisy_versio.h"
 #include "panel.h"
