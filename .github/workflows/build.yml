@@ -1,4 +1,4 @@
-name: Build firmware (Rings.bin, Seraph.bin)
+name: Build firmware (Rings.bin, Seraph.bin, Beads.bin)
 
 on:
   push:
@@ -34,6 +34,12 @@ jobs:
       - name: Host tests for Rings
         run: sh RingsVersio/test/run.sh
 
+      - name: Build Beads (Daisy bootloader app)
+        run: make -C BeadsVersio -j"$(nproc)"
+
+      - name: Host tests for Beads
+        run: sh BeadsVersio/test/run.sh | grep -v stealing
+
       - name: Check results
         run: |
           for f in SeraphVersio/build/Seraph RingsVersio/build/Rings; do
@@ -48,6 +54,15 @@ jobs:
           assert len(d) < 128 * 1024, 'too big for internal flash'
           PY
           done
+          arm-none-eabi-size BeadsVersio/build/Beads.elf
+          python3 - BeadsVersio/build/Beads.bin <<'PY'
+          import struct, sys
+          d = open(sys.argv[1],'rb').read()
+          sp, rst = struct.unpack('<II', d[:8])
+          print(sys.argv[1], 'size', len(d), 'stack', hex(sp), 'reset', hex(rst))
+          assert rst >> 24 == 0x24, 'not linked to run from SRAM (Daisy bootloader BOOT_SRAM)'
+          assert len(d) < 480 * 1024, 'too big for the bootloader SRAM region'
+          PY
 
       - uses: actions/upload-artifact@v4
         with:
@@ -55,6 +70,7 @@ jobs:
           path: |
             RingsVersio/build/Rings.bin
             SeraphVersio/build/Seraph.bin
+            BeadsVersio/build/Beads.bin
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
@@ -62,6 +78,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest RingsVersio/build/Rings.bin SeraphVersio/build/Seraph.bin \
-            --title "Rings.bin and Seraph.bin (latest build)" \
+          gh release create latest RingsVersio/build/Rings.bin SeraphVersio/build/Seraph.bin BeadsVersio/build/Beads.bin \
+            --title "Rings.bin, Seraph.bin and Beads.bin (latest build)" \
             --notes "Built from commit ${GITHUB_SHA}. Flash with https://flash.daisy.audio/ (File Upload tab)."
